@@ -491,6 +491,7 @@
             },
             {
               id: 'w1_leg_curl',
+              repeatGroup: 'leg_curl',
               name: 'Seated Leg Curl Machine',
               sets: 3,
               targetReps: '10–12',
@@ -589,6 +590,7 @@
             },
             {
               id: 'w2_chest_press',
+              repeatGroup: 'chest_press_machine',
               name: 'Seated Chest Press Machine',
               sets: 3,
               targetReps: '8–10',
@@ -599,6 +601,7 @@
             },
             {
               id: 'w2_lat_raise',
+              repeatGroup: 'lateral_raise_machine',
               name: 'Lateral Raise Machine',
               sets: 3,
               targetReps: '12–15',
@@ -609,6 +612,7 @@
             },
             {
               id: 'w2_rear_delt',
+              repeatGroup: 'rear_delt',
               name: 'Pec Fly / Rear Delt Machine — Rear Delt Setting',
               sets: 3,
               targetReps: '12–15',
@@ -796,7 +800,8 @@
             },
             {
               id: 'w5_leg_curl',
-              name: 'Seated or Prone Leg Curl Machine',
+              repeatGroup: 'leg_curl',
+              name: 'Seated Leg Curl Machine',
               sets: 4,
               targetReps: '8–10',
               prescription: '4 sets × 8–10',
@@ -885,6 +890,7 @@
             },
             {
               id: 'w6_chest_hyp',
+              repeatGroup: 'chest_press_machine',
               name: 'Seated Chest Press Machine — Hypertrophy',
               sets: 3,
               targetReps: '10–12',
@@ -895,6 +901,7 @@
             },
             {
               id: 'w6_rear_delt',
+              repeatGroup: 'rear_delt',
               name: 'Rear Delt Fly Machine',
               sets: 4,
               targetReps: '12–15',
@@ -905,6 +912,7 @@
             },
             {
               id: 'w6_lat_raise',
+              repeatGroup: 'lateral_raise_machine',
               name: 'Lateral Raise Machine',
               sets: 3,
               targetReps: '12–15',
@@ -1202,6 +1210,80 @@
         if (w && r) return `${prefixLabel}: ${w} lbs × ${r}`;
         if (w) return `${prefixLabel}: ${w} lbs`;
         return `${prefixLabel}: ${r} reps`;
+      }
+
+      /**
+       * Helper to fetch an exercise record for a given (cycleNum, workoutNum, exDef)
+       */
+      function getRecordForCycleAndWorkout(cycleNum, workoutNum, exDef) {
+        if (!exDef || cycleNum < 1) return null;
+
+        // Current active cycle or future preview reading live persistent storage
+        if (cycleNum === state.activeCycle || (viewState.mode === 'future' && cycleNum === state.activeCycle + 1)) {
+          const wProg = state.currentCycleWorkouts[workoutNum];
+          if (wProg && wProg.completed && wProg.completedSnapshot && wProg.completedSnapshot.exercises && wProg.completedSnapshot.exercises[exDef.id]) {
+            return wProg.completedSnapshot.exercises[exDef.id];
+          }
+          return state.exercises[exDef.id] || null;
+        }
+
+        // Past archived cycle
+        const histCycle = state.cycleHistory.find((c) => c.cycleNumber === cycleNum);
+        if (!histCycle) return null;
+        if (histCycle.workouts && histCycle.workouts[workoutNum] && histCycle.workouts[workoutNum].exercises && histCycle.workouts[workoutNum].exercises[exDef.id]) {
+          return histCycle.workouts[workoutNum].exercises[exDef.id];
+        }
+        if (histCycle.exercisesSnapshot && histCycle.exercisesSnapshot[exDef.id]) {
+          return histCycle.exercisesSnapshot[exDef.id];
+        }
+        return null;
+      }
+
+      /**
+       * For repeating exercises across workouts, find the immediately preceding occurrence's Set 2 (S2)
+       * Returns string like "Last Day (W1): 90 lbs × 10" or null if not a repeating exercise or no S2 data yet.
+       */
+      function getLastDaySet2BadgeText(exDef, currentWorkoutNum, referenceCycleNumber) {
+        if (!exDef || !exDef.repeatGroup) return null;
+
+        const occurrences = [];
+        WORKOUTS.forEach((w) => {
+          const match = w.exercises.find((item) => item.repeatGroup === exDef.repeatGroup);
+          if (match) {
+            occurrences.push({ workoutNumber: w.number, exercise: match });
+          }
+        });
+
+        if (occurrences.length < 2) return null;
+
+        const pos = occurrences.findIndex((o) => o.workoutNumber === currentWorkoutNum);
+        if (pos === -1) return null;
+
+        // Build ordered candidate (cycleNum, workoutNumber) slots going backward from current position
+        const candidates = [];
+        for (let i = pos - 1; i >= 0; i--) {
+          candidates.push({ cycleNumber: referenceCycleNumber, workoutNumber: occurrences[i].workoutNumber, exercise: occurrences[i].exercise });
+        }
+        if (referenceCycleNumber - 1 >= 1) {
+          for (let i = occurrences.length - 1; i >= 0; i--) {
+            candidates.push({ cycleNumber: referenceCycleNumber - 1, workoutNumber: occurrences[i].workoutNumber, exercise: occurrences[i].exercise });
+          }
+        }
+
+        for (let c = 0; c < candidates.length; c++) {
+          const cand = candidates[c];
+          const rec = getRecordForCycleAndWorkout(cand.cycleNumber, cand.workoutNumber, cand.exercise);
+          if (!rec || !Array.isArray(rec.sets) || rec.sets.length < 2) continue;
+          const s2 = rec.sets[1] || {};
+          const w = String(s2.weight || '').trim();
+          const r = String(s2.reps || '').trim();
+          if (w || r) {
+            const valStr = w && r ? `${w} lbs × ${r} reps` : w ? `${w} lbs` : `${r} reps`;
+            return `Last Day (W${cand.workoutNumber}): ${valStr}`;
+          }
+        }
+
+        return null;
       }
 
       /**
@@ -1782,6 +1864,7 @@
           const isCollapsed = isExerciseCollapsed(ex.id);
           const compactWeight = getCompactWeightChip(rec);
           const lastCycleBadge = getLastCycleBadgeText(storageKey, viewState.cycleNumber);
+          const lastDaySet2Badge = getLastDaySet2BadgeText(ex, wNum, viewState.cycleNumber);
 
           const rehabHeroUrl = `https://www.google.com/search?q=${encodeURIComponent('site:rehabhero.ca ' + resolved.query)}`;
           const ytFormUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(resolved.query + ' proper form')}`;
@@ -1845,6 +1928,15 @@
                           : ''
                       }
                     </div>
+                    ${
+                      !isCollapsed && lastDaySet2Badge
+                        ? `<div class="mt-1">
+                            <span class="inline-block px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 font-semibold text-[11px]">
+                              ${escapeHtml(lastDaySet2Badge)}
+                            </span>
+                          </div>`
+                        : ''
+                    }
                   </div>
                 </div>
 
