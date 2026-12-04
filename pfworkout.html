@@ -66,8 +66,8 @@
 </head>
 <body class="min-h-screen font-sans antialiased selection:bg-purple-600 selection:text-white">
 
-  <!-- Sticky Header: Brand + Cycle Browser Bar + Unlocked W1-W6 Tabs -->
-  <header class="sticky top-0 z-30 bg-[#090c14]/95 backdrop-blur-md border-b border-pf-border">
+  <!-- Sticky Header: Brand + Cycle Browser Bar + Unlocked W1-W6 Tabs (Auto-hides on scroll down, reappears on scroll up) -->
+  <header id="appHeader" class="sticky top-0 z-30 bg-[#090c14]/95 backdrop-blur-md border-b border-pf-border transition-transform duration-300 ease-out will-change-transform">
     <div class="max-w-xl mx-auto px-3.5 pt-3 pb-3 space-y-2.5">
 
       <!-- Top Title Row -->
@@ -1457,6 +1457,52 @@
       }
 
       /**
+       * Auto-Hide Header on Scroll Down / Reveal on Scroll Up
+       */
+      function showHeader() {
+        const headerEl = document.getElementById('appHeader');
+        if (headerEl) {
+          headerEl.classList.remove('-translate-y-full');
+        }
+      }
+
+      function hideHeader() {
+        const headerEl = document.getElementById('appHeader');
+        if (headerEl) {
+          headerEl.classList.add('-translate-y-full');
+        }
+      }
+
+      function setupAutoHideHeader() {
+        let lastScrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+        let ticking = false;
+
+        window.addEventListener(
+          'scroll',
+          () => {
+            if (ticking) return;
+            ticking = true;
+            requestAnimationFrame(() => {
+              const currentScrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+              const delta = currentScrollY - lastScrollY;
+
+              if (currentScrollY <= 16) {
+                showHeader();
+              } else if (delta > 8 && currentScrollY > 72) {
+                hideHeader();
+              } else if (delta < -6) {
+                showHeader();
+              }
+
+              lastScrollY = currentScrollY;
+              ticking = false;
+            });
+          },
+          { passive: true }
+        );
+      }
+
+      /**
        * Render Cycle Browser Strip (Past Cycles + Current Cycle + Future Preview)
        */
       function renderHeaderAndNavigation() {
@@ -2272,6 +2318,7 @@
         viewState.mode = 'active';
         viewState.cycleNumber = state.activeCycle;
         viewState.workoutNumber = state.activeWorkout;
+        showHeader();
         renderAll();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
@@ -2342,6 +2389,7 @@
         wProg.completedSnapshot = createWorkoutSnapshot(completedW, timestampStr);
 
         stopRestTimer();
+        showHeader();
 
         if (completedW >= 6) {
           // Archive entire completed cycle into cycleHistory
@@ -2402,6 +2450,7 @@
         viewState.workoutNumber = state.activeWorkout;
 
         saveState();
+        showHeader();
         renderAll();
         showToast(`Undone! Active spot restored to Cycle ${state.activeCycle}, Workout ${state.activeWorkout}.`);
       }
@@ -2432,6 +2481,7 @@
 
             setExerciseCollapsed(targetExId, false);
             saveState();
+            showHeader();
             renderAll();
 
             requestAnimationFrame(() => {
@@ -2465,6 +2515,7 @@
             } else {
               viewState.workoutNumber = 1;
             }
+            showHeader();
             renderAll();
             return;
           }
@@ -2473,6 +2524,7 @@
           const wTab = e.target.closest('[data-workout-tab]');
           if (wTab) {
             viewState.workoutNumber = Number(wTab.getAttribute('data-workout-tab')) || 1;
+            showHeader();
             renderAll();
             return;
           }
@@ -2756,6 +2808,8 @@
           jumpToActive();
           showToast('All data reset. Fresh start at Cycle 1, Workout 1.');
         });
+
+        setupAutoHideHeader();
       }
 
       // Boot Tracker on Active Cycle + Active Workout
