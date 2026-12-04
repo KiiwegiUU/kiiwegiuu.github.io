@@ -96,7 +96,7 @@
               <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
                 PF 6-Workout Linear Cycle
               </h1>
-              <span class="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/30 text-[10px] font-bold text-purple-300 shrink-0">v2.4</span>
+              <span class="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/30 text-[10px] font-bold text-purple-300 shrink-0">v2.5</span>
             </div>
             <p id="headerStatusSub" class="text-[11px] text-slate-400 truncate">
               Active: Cycle 1 • Workout 1
@@ -1688,7 +1688,6 @@
         // 2. Current active cycle (completed workouts OR live sets entered on active/upcoming workout)
         const curProg = state.currentCycleWorkouts[workoutNum];
         if (curProg && curProg.completed) {
-          // Prefer live persistent state if user edited weights on a completed workout in current cycle, else snapshot
           rawEntries.push({
             cycleNumber: state.activeCycle,
             workoutNumber: workoutNum,
@@ -1698,7 +1697,6 @@
             isLiveDraft: false
           });
         } else {
-          // Check if user has logged any weights/reps for this workout in the current cycle
           const wDef = WORKOUTS[workoutNum - 1];
           let hasData = false;
           wDef.exercises.forEach((ex) => {
@@ -1754,7 +1752,6 @@
 
             const val = metric === 'volume' ? stats.totalVolume : stats.topWeight;
             const existing = weekMap.get(sess.weekKey);
-            // If multiple sessions land in the same calendar week, keep the higher value
             if (!existing || val >= existing.value) {
               weekMap.set(sess.weekKey, {
                 weekKey: sess.weekKey,
@@ -1782,7 +1779,6 @@
         if (weeksCount > 0) {
           startWeekMs = nowWeekStart.getTime() - (weeksCount - 1) * oneWeekMs;
         } else {
-          // "All" mode: find earliest logged week across selected exercises (min 4 weeks)
           let earliest = nowWeekStart.getTime() - 3 * oneWeekMs;
           perSeriesRaw.forEach((s) => {
             s.weekMap.forEach((_, wk) => {
@@ -1806,7 +1802,6 @@
         const series = perSeriesRaw.map((s, idx) => {
           const color = SERIES_PALETTE[idx % SERIES_PALETTE.length];
           const points = weekBuckets.map((wb, wIdx) => {
-            // Match exact Monday timestamp (with +/- 12h DST tolerance)
             let matched = null;
             s.weekMap.forEach((pt, wk) => {
               if (Math.abs(wk - wb.weekKey) < 12 * 3600 * 1000) {
@@ -2016,7 +2011,7 @@
           })
           .join('');
 
-        // Compute Y-Axis min/max across all visible points
+        // Compute Y-Axis min/max strictly 2 lbs above and 2 lbs below the visible range
         const allValues = [];
         chartData.series.forEach((s) => {
           s.points.forEach((pt) => {
@@ -2044,16 +2039,10 @@
           return;
         }
 
-        let minVal = Math.min(...allValues);
-        let maxVal = Math.max(...allValues);
-        if (minVal === maxVal) {
-          minVal = Math.max(0, minVal - 10);
-          maxVal = maxVal + 10;
-        } else {
-          const pad = (maxVal - minVal) * 0.15;
-          minVal = Math.max(0, minVal - pad);
-          maxVal = maxVal + pad;
-        }
+        const rawMin = Math.min(...allValues);
+        const rawMax = Math.max(...allValues);
+        const minVal = Math.max(0, rawMin - 2);
+        const maxVal = rawMax + 2;
 
         // Responsive SVG Coordinate System
         const svgW = 540;
@@ -2082,7 +2071,11 @@
           const ratio = g / 3;
           const val = minVal + ratio * (maxVal - minVal);
           const y = padTop + plotH - ratio * plotH;
-          const labelVal = val >= 1000 ? `${(val / 1000).toFixed(1)}k` : Math.round(val);
+          const labelVal = val >= 1000
+            ? `${(val / 1000).toFixed(1)}k`
+            : Number.isInteger(Number(val.toFixed(1)))
+            ? String(Math.round(val))
+            : val.toFixed(1);
           gridLines.push(`
             <line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${svgW - padRight}" y2="${y.toFixed(1)}" stroke="#28324c" stroke-dasharray="3 3" stroke-width="1" />
             <text x="${padLeft - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="11" font-weight="600">${labelVal}</text>
