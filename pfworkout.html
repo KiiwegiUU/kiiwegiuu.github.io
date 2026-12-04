@@ -1215,37 +1215,61 @@
       }
 
       /**
-       * Helper to fetch an exercise record for a given (cycleNum, workoutNum, exDef)
+       * Helper to fetch an exercise record AND how many sets were done for a given (cycleNum, workoutNum, exDef)
        */
-      function getRecordForCycleAndWorkout(cycleNum, workoutNum, exDef) {
+      function getRecordAndSetsCountForCycleAndWorkout(cycleNum, workoutNum, exDef) {
         if (!exDef || cycleNum < 1) return null;
 
         // Current active cycle or future preview reading live persistent storage
         if (cycleNum === state.activeCycle || (viewState.mode === 'future' && cycleNum === state.activeCycle + 1)) {
           const wProg = state.currentCycleWorkouts[workoutNum];
+          let rec = null;
+          let setsDoneArr = null;
+
           if (wProg && wProg.completed && wProg.completedSnapshot && wProg.completedSnapshot.exercises && wProg.completedSnapshot.exercises[exDef.id]) {
-            return wProg.completedSnapshot.exercises[exDef.id];
+            rec = wProg.completedSnapshot.exercises[exDef.id];
+            setsDoneArr = wProg.completedSnapshot.setsDone ? wProg.completedSnapshot.setsDone[exDef.id] : null;
+          } else {
+            rec = state.exercises[exDef.id] || null;
+            setsDoneArr = wProg && wProg.setsDone ? wProg.setsDone[exDef.id] : null;
           }
-          return state.exercises[exDef.id] || null;
+
+          if (!rec) return null;
+          const checkedCount = Array.isArray(setsDoneArr) ? setsDoneArr.filter(Boolean).length : 0;
+          const setsCount = checkedCount > 0 ? checkedCount : (Array.isArray(rec.sets) ? rec.sets.length : exDef.sets);
+          return { rec, setsCount };
         }
 
         // Past archived cycle
         const histCycle = state.cycleHistory.find((c) => c.cycleNumber === cycleNum);
         if (!histCycle) return null;
-        if (histCycle.workouts && histCycle.workouts[workoutNum] && histCycle.workouts[workoutNum].exercises && histCycle.workouts[workoutNum].exercises[exDef.id]) {
-          return histCycle.workouts[workoutNum].exercises[exDef.id];
+
+        let rec = null;
+        let setsDoneArr = null;
+        if (histCycle.workouts && histCycle.workouts[workoutNum]) {
+          const wSnap = histCycle.workouts[workoutNum];
+          if (wSnap.exercises && wSnap.exercises[exDef.id]) {
+            rec = wSnap.exercises[exDef.id];
+          }
+          if (wSnap.setsDone && wSnap.setsDone[exDef.id]) {
+            setsDoneArr = wSnap.setsDone[exDef.id];
+          }
         }
-        if (histCycle.exercisesSnapshot && histCycle.exercisesSnapshot[exDef.id]) {
-          return histCycle.exercisesSnapshot[exDef.id];
+        if (!rec && histCycle.exercisesSnapshot && histCycle.exercisesSnapshot[exDef.id]) {
+          rec = histCycle.exercisesSnapshot[exDef.id];
         }
-        return null;
+        if (!rec) return null;
+
+        const checkedCount = Array.isArray(setsDoneArr) ? setsDoneArr.filter(Boolean).length : 0;
+        const setsCount = checkedCount > 0 ? checkedCount : (Array.isArray(rec.sets) ? rec.sets.length : exDef.sets);
+        return { rec, setsCount };
       }
 
       /**
        * For repeating exercises across workouts, find the immediately preceding occurrence's Set 2 (S2)
-       * Returns string like "Last Day (W1): 90 lbs × 10" or null if not a repeating exercise or no S2 data yet.
+       * Returns metadata object { text, targetCycle, targetWorkout, targetExId } or null.
        */
-      function getLastDaySet2BadgeText(exDef, currentWorkoutNum, referenceCycleNumber) {
+      function getLastDaySet2Info(exDef, currentWorkoutNum, referenceCycleNumber) {
         if (!exDef || !exDef.repeatGroup) return null;
 
         const occurrences = [];
@@ -1274,14 +1298,23 @@
 
         for (let c = 0; c < candidates.length; c++) {
           const cand = candidates[c];
-          const rec = getRecordForCycleAndWorkout(cand.cycleNumber, cand.workoutNumber, cand.exercise);
-          if (!rec || !Array.isArray(rec.sets) || rec.sets.length < 2) continue;
-          const s2 = rec.sets[1] || {};
+          const found = getRecordAndSetsCountForCycleAndWorkout(cand.cycleNumber, cand.workoutNumber, cand.exercise);
+          if (!found || !found.rec || !Array.isArray(found.rec.sets) || found.rec.sets.length < 2) continue;
+          const s2 = found.rec.sets[1] || {};
           const w = String(s2.weight || '').trim();
           const r = String(s2.reps || '').trim();
           if (w || r) {
-            const valStr = w && r ? `${w} lbs × ${r} reps` : w ? `${w} lbs` : `${r} reps`;
-            return `Last Day (W${cand.workoutNumber}): ${valStr}`;
+            const valStr = w && r
+              ? `${w} lbs × ${r} reps × ${found.setsCount} sets`
+              : w
+              ? `${w} lbs × ${found.setsCount} sets`
+              : `${r} reps × ${found.setsCount} sets`;
+            return {
+              text: `Last Day (W${cand.workoutNumber}): ${valStr}`,
+              targetCycle: cand.cycleNumber,
+              targetWorkout: cand.workoutNumber,
+              targetExId: cand.exercise.id
+            };
           }
         }
 
@@ -1866,22 +1899,26 @@
           const isCollapsed = isExerciseCollapsed(ex.id);
           const compactWeight = getCompactWeightChip(rec);
           const lastCycleBadge = getLastCycleBadgeText(storageKey, viewState.cycleNumber);
-          const lastDaySet2Badge = getLastDaySet2BadgeText(ex, wNum, viewState.cycleNumber);
+          const lastDaySet2Info = getLastDaySet2Info(ex, wNum, viewState.cycleNumber);
 
           const rehabHeroUrl = `https://www.google.com/search?q=${encodeURIComponent('site:rehabhero.ca ' + resolved.query)}`;
           const ytFormUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(resolved.query + ' proper form')}`;
 
           return `
-            <article class="rounded-2xl border ${
-              allSetsDone ? 'border-emerald-500/45 bg-pf-card/95' : 'border-pf-border bg-pf-card'
-            } ${isCollapsed ? 'p-3' : 'p-4'} shadow-md transition">
+            <article
+              id="ex-card-${ex.id}"
+              class="rounded-2xl border ${
+                allSetsDone ? 'border-emerald-500/45 bg-pf-card/95' : 'border-pf-border bg-pf-card'
+              } ${isCollapsed ? 'p-3' : 'p-4'} shadow-md transition"
+            >
 
               <!-- Collapsible Exercise Header Button -->
-              <button
-                type="button"
+              <div
+                role="button"
+                tabindex="0"
                 data-toggle-ex-collapse="${ex.id}"
                 aria-expanded="${!isCollapsed}"
-                class="w-full flex items-start justify-between gap-2.5 text-left active:opacity-85 transition"
+                class="w-full flex items-start justify-between gap-2.5 text-left cursor-pointer active:opacity-85 transition"
               >
                 <div class="flex items-start gap-2.5 min-w-0 flex-1">
                   <span class="w-7 h-7 rounded-lg ${
@@ -1931,11 +1968,18 @@
                       }
                     </div>
                     ${
-                      !isCollapsed && lastDaySet2Badge
+                      !isCollapsed && lastDaySet2Info
                         ? `<div class="mt-1">
-                            <span class="inline-block px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 font-semibold text-[11px]">
-                              ${escapeHtml(lastDaySet2Badge)}
-                            </span>
+                            <button
+                              type="button"
+                              data-jump-repeat-cycle="${lastDaySet2Info.targetCycle}"
+                              data-jump-repeat-workout="${lastDaySet2Info.targetWorkout}"
+                              data-jump-repeat-ex="${lastDaySet2Info.targetExId}"
+                              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 active:scale-95 border border-cyan-400/35 text-cyan-200 font-semibold text-[11px] transition"
+                            >
+                              <span>${escapeHtml(lastDaySet2Info.text)}</span>
+                              <span aria-hidden="true">↗</span>
+                            </button>
                           </div>`
                         : ''
                     }
@@ -1957,7 +2001,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                   </svg>
                 </span>
-              </button>
+              </div>
 
               <!-- Collapsible Card Body -->
               <div class="${isCollapsed ? 'hidden' : 'mt-3.5 space-y-3.5'}">
@@ -2368,6 +2412,37 @@
       function bindEvents() {
         // Delegated Click Handler
         document.addEventListener('click', (e) => {
+          // Jump to referenced repeat exercise on its workout & expand it
+          const jumpRepeatBtn = e.target.closest('[data-jump-repeat-ex]');
+          if (jumpRepeatBtn) {
+            e.stopPropagation();
+            const targetCycle = Number(jumpRepeatBtn.getAttribute('data-jump-repeat-cycle')) || state.activeCycle;
+            const targetWorkout = Number(jumpRepeatBtn.getAttribute('data-jump-repeat-workout')) || 1;
+            const targetExId = jumpRepeatBtn.getAttribute('data-jump-repeat-ex');
+
+            if (targetCycle === state.activeCycle) {
+              viewState.mode = 'active';
+            } else if (targetCycle > state.activeCycle) {
+              viewState.mode = 'future';
+            } else {
+              viewState.mode = 'past';
+            }
+            viewState.cycleNumber = targetCycle;
+            viewState.workoutNumber = targetWorkout;
+
+            setExerciseCollapsed(targetExId, false);
+            saveState();
+            renderAll();
+
+            requestAnimationFrame(() => {
+              const targetCard = document.getElementById(`ex-card-${targetExId}`);
+              if (targetCard) {
+                targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+            });
+            return;
+          }
+
           // Toggle single exercise card collapse/expand via caret header
           const collapseHeaderBtn = e.target.closest('[data-toggle-ex-collapse]');
           if (collapseHeaderBtn) {
@@ -2487,6 +2562,17 @@
           if (timerPreset) {
             const sec = Number(timerPreset.getAttribute('data-timer-sec')) || 90;
             startRestTimer(sec, `Rest Timer (${sec}s)`);
+          }
+        });
+
+        // Keyboard support for exercise headers (Enter / Space)
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            const headerEl = e.target.closest('[data-toggle-ex-collapse]');
+            if (headerEl && !e.target.closest('[data-jump-repeat-ex]')) {
+              e.preventDefault();
+              headerEl.click();
+            }
           }
         });
 
