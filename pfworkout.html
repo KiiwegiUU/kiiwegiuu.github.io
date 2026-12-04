@@ -41,11 +41,26 @@
     input, select, textarea {
       font-size: 16px !important;
     }
-    body {
+    html, body {
       background-color: #090c14;
       color: #f1f5f9;
       -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    body {
       padding-bottom: env(safe-area-inset-bottom);
+    }
+    /* iOS-safe fixed header slide transition */
+    #appHeader {
+      padding-top: env(safe-area-inset-top);
+      transform: translate3d(0, 0, 0);
+      -webkit-transform: translate3d(0, 0, 0);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      -webkit-transition: -webkit-transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #appHeader.header-hidden {
+      transform: translate3d(0, -105%, 0);
+      -webkit-transform: translate3d(0, -105%, 0);
     }
     /* Hide horizontal scrollbar on cycle pill strip while keeping touch scroll */
     .no-scrollbar::-webkit-scrollbar {
@@ -66,8 +81,8 @@
 </head>
 <body class="min-h-screen font-sans antialiased selection:bg-purple-600 selection:text-white">
 
-  <!-- Sticky Header: Brand + Cycle Browser Bar + Unlocked W1-W6 Tabs (Auto-hides on scroll down, reappears on scroll up) -->
-  <header id="appHeader" class="sticky top-0 z-30 bg-[#090c14]/95 backdrop-blur-md border-b border-pf-border transition-transform duration-300 ease-out will-change-transform">
+  <!-- Fixed Header: Brand + Cycle Browser Bar + Unlocked W1-W6 Tabs (Auto-hides on scroll down, reappears on scroll up) -->
+  <header id="appHeader" class="fixed top-0 left-0 right-0 z-30 bg-[#090c14]/95 backdrop-blur-md border-b border-pf-border will-change-transform">
     <div class="max-w-xl mx-auto px-3.5 pt-3 pb-3 space-y-2.5">
 
       <!-- Top Title Row -->
@@ -77,9 +92,12 @@
             <span class="text-pf-gold font-extrabold text-sm tracking-tight">PF</span>
           </div>
           <div class="min-w-0">
-            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
-              PF 6-Workout Linear Cycle
-            </h1>
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
+                PF 6-Workout Linear Cycle
+              </h1>
+              <span class="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/30 text-[10px] font-bold text-purple-300 shrink-0">v2.3</span>
+            </div>
             <p id="headerStatusSub" class="text-[11px] text-slate-400 truncate">
               Active: Cycle 1 • Workout 1
             </p>
@@ -121,7 +139,7 @@
       </div>
     </div>
 
-    <!-- Sticky Context Banner (Appears ONLY when viewing any workout/cycle other than Active) -->
+    <!-- Context Banner (Appears ONLY when viewing any workout/cycle other than Active) -->
     <div id="awayFromActiveBanner" class="hidden bg-amber-500/15 border-t border-amber-400/30">
       <div class="max-w-xl mx-auto px-3.5 py-2 flex items-center justify-between gap-2">
         <p id="awayBannerText" class="text-xs font-medium text-amber-100 leading-snug">
@@ -137,6 +155,9 @@
       </div>
     </div>
   </header>
+
+  <!-- Dynamic Spacer matching Fixed Header height -->
+  <div id="headerSpacer" style="height: 158px;"></div>
 
   <!-- Main Workout Content -->
   <main class="max-w-xl mx-auto px-3.5 pt-4 pb-40 space-y-4">
@@ -1457,49 +1478,77 @@
       }
 
       /**
-       * Auto-Hide Header on Scroll Down / Reveal on Scroll Up
+       * iOS-Hardened Fixed Header Spacer + Auto-Hide on Scroll Down / Reveal on Scroll Up
        */
+      function syncHeaderSpacer() {
+        const headerEl = document.getElementById('appHeader');
+        const spacerEl = document.getElementById('headerSpacer');
+        if (headerEl && spacerEl) {
+          spacerEl.style.height = `${headerEl.offsetHeight}px`;
+        }
+      }
+
       function showHeader() {
         const headerEl = document.getElementById('appHeader');
         if (headerEl) {
-          headerEl.classList.remove('-translate-y-full');
+          headerEl.classList.remove('header-hidden');
         }
       }
 
       function hideHeader() {
         const headerEl = document.getElementById('appHeader');
         if (headerEl) {
-          headerEl.classList.add('-translate-y-full');
+          headerEl.classList.add('header-hidden');
         }
       }
 
+      function getCurrentScrollTop() {
+        return Math.max(
+          0,
+          window.pageYOffset ||
+            window.scrollY ||
+            (document.documentElement && document.documentElement.scrollTop) ||
+            (document.body && document.body.scrollTop) ||
+            0
+        );
+      }
+
       function setupAutoHideHeader() {
-        let lastScrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+        syncHeaderSpacer();
+        if (window.ResizeObserver) {
+          const headerEl = document.getElementById('appHeader');
+          if (headerEl) {
+            new ResizeObserver(syncHeaderSpacer).observe(headerEl);
+          }
+        }
+        window.addEventListener('resize', syncHeaderSpacer, { passive: true });
+
+        let lastScrollY = getCurrentScrollTop();
         let ticking = false;
 
-        window.addEventListener(
-          'scroll',
-          () => {
-            if (ticking) return;
-            ticking = true;
-            requestAnimationFrame(() => {
-              const currentScrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
-              const delta = currentScrollY - lastScrollY;
+        const handleScrollCheck = () => {
+          if (ticking) return;
+          ticking = true;
+          requestAnimationFrame(() => {
+            const currentScrollY = getCurrentScrollTop();
+            const delta = currentScrollY - lastScrollY;
 
-              if (currentScrollY <= 16) {
-                showHeader();
-              } else if (delta > 8 && currentScrollY > 72) {
-                hideHeader();
-              } else if (delta < -6) {
-                showHeader();
-              }
+            if (currentScrollY <= 16) {
+              showHeader();
+            } else if (delta > 5 && currentScrollY > 65) {
+              hideHeader();
+            } else if (delta < -4) {
+              showHeader();
+            }
 
-              lastScrollY = currentScrollY;
-              ticking = false;
-            });
-          },
-          { passive: true }
-        );
+            lastScrollY = currentScrollY;
+            ticking = false;
+          });
+        };
+
+        window.addEventListener('scroll', handleScrollCheck, { passive: true });
+        document.addEventListener('scroll', handleScrollCheck, { passive: true });
+        window.addEventListener('touchmove', handleScrollCheck, { passive: true });
       }
 
       /**
@@ -1640,7 +1689,7 @@
           `;
         }).join('');
 
-        // Sticky Away-From-Active Context Banner
+        // Away-From-Active Context Banner
         const isOnExactActive =
           viewState.mode === 'active' && viewState.workoutNumber === state.activeWorkout;
         const awayBanner = document.getElementById('awayFromActiveBanner');
@@ -1664,6 +1713,8 @@
           document.getElementById('jumpToActiveBtn').textContent =
             `Jump to Active (W${state.activeWorkout})`;
         }
+
+        syncHeaderSpacer();
       }
 
       /**
