@@ -96,7 +96,7 @@
               <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
                 PF 6-Workout Linear Cycle
               </h1>
-              <span class="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/30 text-[10px] font-bold text-purple-300 shrink-0">v2.3</span>
+              <span class="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/30 text-[10px] font-bold text-purple-300 shrink-0">v2.4</span>
             </div>
             <p id="headerStatusSub" class="text-[11px] text-slate-400 truncate">
               Active: Cycle 1 • Workout 1
@@ -461,6 +461,129 @@
     </div>
   </div>
 
+  <!-- Weekly Progress Line Graph Modal -->
+  <div
+    id="progressGraphModal"
+    class="fixed inset-0 z-50 hidden flex-col bg-[#090c14]/98 backdrop-blur-md overflow-y-auto"
+    style="padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="graphModalTitle"
+  >
+    <div class="max-w-xl w-full mx-auto px-3.5 py-3.5 space-y-3.5 flex-1">
+      <!-- Graph Top Bar -->
+      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-pf-border">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M17 7h4v4" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h2 id="graphModalTitle" class="text-sm sm:text-base font-extrabold text-white truncate">
+              Weekly Progress Graph
+            </h2>
+            <p id="graphModalSub" class="text-[11px] text-slate-400 truncate">
+              Weekly intervals • Tap any point for details
+            </p>
+          </div>
+        </div>
+        <button
+          id="closeGraphModalBtn"
+          type="button"
+          class="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-pf-cardAlt hover:bg-slate-800 border border-pf-border text-xs font-extrabold text-slate-200 active:scale-95 transition shrink-0"
+        >
+          Close ✕
+        </button>
+      </div>
+
+      <!-- Controls Row: Weeks Selector + Metric Toggle + Filter Button -->
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Weeks Window Selector -->
+          <div class="flex items-center gap-1 bg-pf-card p-1 rounded-xl border border-pf-border" role="group" aria-label="Number of weeks to display">
+            <button type="button" data-graph-weeks="4" class="graph-weeks-btn min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold transition">4W</button>
+            <button type="button" data-graph-weeks="8" class="graph-weeks-btn min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold transition">8W</button>
+            <button type="button" data-graph-weeks="12" class="graph-weeks-btn min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold transition">12W</button>
+            <button type="button" data-graph-weeks="24" class="graph-weeks-btn min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold transition">24W</button>
+            <button type="button" data-graph-weeks="0" class="graph-weeks-btn min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold transition">All</button>
+          </div>
+
+          <!-- Metric Switch: Top Weight vs Total Volume -->
+          <div class="flex items-center gap-1 bg-pf-card p-1 rounded-xl border border-pf-border" role="group" aria-label="Graph metric">
+            <button type="button" data-graph-metric="weight" class="graph-metric-btn min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold transition">Top lbs</button>
+            <button type="button" data-graph-metric="volume" class="graph-metric-btn min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold transition">Volume</button>
+          </div>
+        </div>
+
+        <!-- Filter Button Bar -->
+        <div class="flex items-center justify-between gap-2">
+          <button
+            id="toggleGraphFilterBtn"
+            type="button"
+            class="min-h-[42px] px-3.5 py-2 rounded-xl bg-purple-600/25 hover:bg-purple-600/35 border border-purple-400/45 text-purple-100 font-extrabold text-xs flex items-center gap-2 transition active:scale-95"
+          >
+            <svg class="w-4 h-4 text-pf-gold shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18M6 12h12M10 20h4" />
+            </svg>
+            <span id="graphFilterBtnLabel">Filter / Compare Exercises (1)</span>
+            <svg id="graphFilterChevron" class="w-4 h-4 text-purple-300 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <button
+            id="resetGraphSelectionBtn"
+            type="button"
+            class="hidden min-h-[42px] px-3 py-2 rounded-xl bg-pf-card hover:bg-pf-cardAlt border border-pf-border text-xs font-bold text-slate-300 active:scale-95 transition"
+          >
+            Only Primary
+          </button>
+        </div>
+
+        <!-- Collapsible Workout-Grouped Dropdown Filter Drawer -->
+        <div id="graphFilterDrawer" class="hidden p-3 rounded-2xl bg-pf-card border border-pf-border space-y-2 shadow-xl">
+          <div class="flex items-center justify-between px-1 pb-1">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+              Add or Remove Lines by Workout
+            </span>
+            <span class="text-[11px] text-slate-400">Tap a workout group to expand</span>
+          </div>
+          <div id="graphFilterGroups" class="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+            <!-- Populated dynamically with W1..W6 accordion dropdowns -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Exercise Legend Chips -->
+      <div id="graphActiveLegend" class="flex flex-wrap items-center gap-1.5">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- SVG Line Chart Container -->
+      <div class="p-3 rounded-2xl bg-pf-card border border-pf-border shadow-lg space-y-2">
+        <div id="graphSvgWrap" class="w-full overflow-hidden">
+          <!-- SVG chart rendered here -->
+        </div>
+
+        <!-- Selected Point Readout Bar -->
+        <div id="graphPointReadout" class="px-3 py-2 rounded-xl bg-[#090c14] border border-pf-border/80 text-xs text-slate-300 flex items-center justify-between gap-2">
+          <span>Tap any dot on the chart to inspect that week's sets &amp; reps.</span>
+        </div>
+      </div>
+
+      <!-- Weekly History Breakdown Table for Selected Exercises -->
+      <div id="graphBreakdownCard" class="p-3.5 rounded-2xl bg-pf-card border border-pf-border space-y-2.5">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+          Weekly Log Summary
+        </h3>
+        <div id="graphBreakdownList" class="space-y-2 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Status Notification -->
   <div
     id="toastBanner"
@@ -478,6 +601,17 @@
 
       const STORAGE_KEY = 'pf_linear_6cycle_tracker_v2';
       const LEGACY_KEY_V1 = 'pf_linear_6cycle_tracker_v1';
+
+      const SERIES_PALETTE = [
+        '#fbbf24', // PF Gold
+        '#38bdf8', // Sky Cyan
+        '#a78bfa', // Violet
+        '#34d399', // Emerald
+        '#fb7185', // Rose
+        '#f97316', // Orange
+        '#2dd4bf', // Teal
+        '#e879f9'  // Fuchsia
+      ];
 
       /**
        * Complete 6-Workout Planet Fitness Curriculum & PT Guardrails
@@ -967,6 +1101,7 @@
           map[w] = {
             completed: false,
             completedAt: null,
+            completedIso: null,
             warmupDone: false,
             cooldownDone: false,
             setsDone: {}, // { [exerciseId]: boolean[] }
@@ -996,7 +1131,7 @@
           exercises: {},
           // Current active cycle's checkmarks & per-workout completion status
           currentCycleWorkouts: createBlankCycleWorkoutsProgress(),
-          // Completed past cycles archive: [{ cycleNumber, completedAt, workouts: { 1: snapshot, ... 6: snapshot } }]
+          // Completed past cycles archive: [{ cycleNumber, completedAt, completedIso, workouts: { 1: snapshot, ... 6: snapshot } }]
           cycleHistory: [],
           // Stack of full prior snapshots so "Undo Last Completed Workout" works across cycle rollovers
           undoStack: []
@@ -1073,6 +1208,20 @@
         workoutNumber: state.activeWorkout
       };
 
+      /**
+       * Weekly Line Graph Modal State
+       */
+      let graphState = {
+        isOpen: false,
+        primaryKey: null,
+        selectedKeys: [], // array of storageKeys currently plotted
+        weeksCount: 8,    // 4, 8, 12, 24, or 0 (All)
+        metric: 'weight', // 'weight' (Top lbs) | 'volume' (Total lbs × reps)
+        filterOpen: false,
+        expandedFilterWorkouts: {}, // { [wNum]: boolean }
+        selectedPointInfo: null
+      };
+
       function saveState() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1137,6 +1286,57 @@
           query: opt.query,
           setsCount: ex.sets,
           selectedOption: optKey
+        };
+      }
+
+      /**
+       * Lookup metadata for any storageKey across all 6 workouts (including Dual Options)
+       */
+      function getExerciseMetaByStorageKey(storageKey) {
+        for (let i = 0; i < WORKOUTS.length; i++) {
+          const w = WORKOUTS[i];
+          for (let j = 0; j < w.exercises.length; j++) {
+            const ex = w.exercises[j];
+            if (ex.isDualOption) {
+              if (ex.options.A.storageKey === storageKey) {
+                return {
+                  storageKey,
+                  workoutNumber: w.number,
+                  shortTag: w.shortTag,
+                  name: ex.options.A.name,
+                  shortName: `W${w.number} • ${ex.options.A.name}`,
+                  setsCount: ex.sets
+                };
+              }
+              if (ex.options.B.storageKey === storageKey) {
+                return {
+                  storageKey,
+                  workoutNumber: w.number,
+                  shortTag: w.shortTag,
+                  name: ex.options.B.name,
+                  shortName: `W${w.number} • ${ex.options.B.name}`,
+                  setsCount: ex.sets
+                };
+              }
+            } else if (ex.id === storageKey) {
+              return {
+                storageKey,
+                workoutNumber: w.number,
+                shortTag: w.shortTag,
+                name: ex.name,
+                shortName: `W${w.number} • ${ex.name}`,
+                setsCount: ex.sets
+              };
+            }
+          }
+        }
+        return {
+          storageKey,
+          workoutNumber: 1,
+          shortTag: '',
+          name: storageKey,
+          shortName: storageKey,
+          setsCount: 3
         };
       }
 
@@ -1345,7 +1545,7 @@
       /**
        * Build deep snapshot of a workout when marked complete
        */
-      function createWorkoutSnapshot(workoutNum, timestampStr) {
+      function createWorkoutSnapshot(workoutNum, timestampStr, isoStr) {
         const wDef = WORKOUTS[workoutNum - 1];
         const wProg = state.currentCycleWorkouts[workoutNum];
         const exSnap = {};
@@ -1364,12 +1564,649 @@
         return {
           workoutNumber: workoutNum,
           completedAt: timestampStr,
+          completedIso: isoStr || new Date().toISOString(),
           quadOptionUsed: state.quadOption,
           warmupDone: Boolean(wProg.warmupDone),
           cooldownDone: Boolean(wProg.cooldownDone),
           setsDone: JSON.parse(JSON.stringify(wProg.setsDone || {})),
           exercises: exSnap
         };
+      }
+
+      /**
+       * =========================================================================
+       * WEEKLY PROGRESS LINE GRAPH ENGINE
+       * =========================================================================
+       */
+
+      /**
+       * Parse a workout completion date into a valid Date object (handles ISO or legacy locale strings)
+       */
+      function parseSessionDate(isoStr, labelStr, fallbackIndex, totalCount) {
+        if (isoStr) {
+          const d = new Date(isoStr);
+          if (!isNaN(d.getTime())) return d;
+        }
+        if (labelStr && typeof labelStr === 'string') {
+          const cleaned = labelStr.replace('•', '').trim();
+          const currentYear = new Date().getFullYear();
+          const parsedWithYear = new Date(`${cleaned}, ${currentYear}`);
+          if (!isNaN(parsedWithYear.getTime())) {
+            // If parsed date is far in the future (e.g. Dec vs Jan rollover), step back 1 year
+            if (parsedWithYear.getTime() - Date.now() > 45 * 86400000) {
+              parsedWithYear.setFullYear(currentYear - 1);
+            }
+            return parsedWithYear;
+          }
+          const direct = new Date(cleaned);
+          if (!isNaN(direct.getTime())) return direct;
+        }
+        // Fallback: space historical entries 1 week apart leading up to today
+        const d = new Date();
+        const weeksAgo = Math.max(0, (totalCount - 1) - fallbackIndex);
+        d.setDate(d.getDate() - weeksAgo * 7);
+        return d;
+      }
+
+      /**
+       * Normalize any Date to the Monday (00:00:00 local time) of its calendar week
+       */
+      function getWeekStartDate(dateObj) {
+        const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+        const day = d.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+        const diff = day === 0 ? -6 : 1 - day;
+        d.setDate(d.getDate() + diff);
+        d.setHours(0, 0, 0, 0);
+        return d;
+      }
+
+      function formatShortWeekLabel(weekStart) {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        return `${months[weekStart.getMonth()]} ${weekStart.getDate()}`;
+      }
+
+      /**
+       * Extract numeric top weight, total volume, and readable summary from an exercise record
+       */
+      function evaluateExerciseRecordStats(rec) {
+        if (!rec || !Array.isArray(rec.sets)) return null;
+        let topWeight = 0;
+        let totalVolume = 0;
+        let hasAnyNumericWeight = false;
+        let bestSetText = '';
+        let activeSets = 0;
+
+        rec.sets.forEach((s) => {
+          const wNum = parseFloat(String(s.weight || '').replace(/[^0-9.]/g, ''));
+          const rMatch = String(s.reps || '').match(/[0-9]+(\.[0-9]+)?/);
+          const rNum = rMatch ? parseFloat(rMatch[0]) : 0;
+
+          if (!isNaN(wNum) && wNum > 0) {
+            hasAnyNumericWeight = true;
+            activeSets += 1;
+            if (wNum >= topWeight) {
+              topWeight = wNum;
+              bestSetText = rNum > 0 ? `${wNum} lbs × ${rNum}` : `${wNum} lbs`;
+            }
+            totalVolume += wNum * (rNum > 0 ? rNum : 1);
+          } else if (rNum > 0) {
+            activeSets += 1;
+            if (!bestSetText) bestSetText = `${rNum} reps`;
+          }
+        });
+
+        if (!hasAnyNumericWeight && activeSets === 0) return null;
+        return {
+          topWeight,
+          totalVolume: Math.round(totalVolume),
+          bestSetText: bestSetText || `${topWeight} lbs`,
+          setsCount: activeSets || rec.sets.length
+        };
+      }
+
+      /**
+       * Gather chronological workout sessions across archived cycles + current cycle
+       */
+      function collectAllLoggedSessionsForWorkout(workoutNum) {
+        const rawEntries = [];
+
+        // 1. Past archived cycles
+        state.cycleHistory.forEach((hist) => {
+          const wSnap = hist.workouts && hist.workouts[workoutNum];
+          if (wSnap) {
+            rawEntries.push({
+              cycleNumber: hist.cycleNumber,
+              workoutNumber: workoutNum,
+              completedAt: wSnap.completedAt || hist.completedAt || `Cycle ${hist.cycleNumber}`,
+              completedIso: wSnap.completedIso || hist.completedIso || null,
+              exercises: wSnap.exercises || hist.exercisesSnapshot || {},
+              isLiveDraft: false
+            });
+          }
+        });
+
+        // 2. Current active cycle (completed workouts OR live sets entered on active/upcoming workout)
+        const curProg = state.currentCycleWorkouts[workoutNum];
+        if (curProg && curProg.completed) {
+          // Prefer live persistent state if user edited weights on a completed workout in current cycle, else snapshot
+          rawEntries.push({
+            cycleNumber: state.activeCycle,
+            workoutNumber: workoutNum,
+            completedAt: curProg.completedAt || `Cycle ${state.activeCycle}`,
+            completedIso: curProg.completedIso || null,
+            exercises: state.exercises,
+            isLiveDraft: false
+          });
+        } else {
+          // Check if user has logged any weights/reps for this workout in the current cycle
+          const wDef = WORKOUTS[workoutNum - 1];
+          let hasData = false;
+          wDef.exercises.forEach((ex) => {
+            if (ex.isDualOption) {
+              ['A', 'B'].forEach((k) => {
+                if (evaluateExerciseRecordStats(state.exercises[ex.options[k].storageKey])) hasData = true;
+              });
+            } else if (evaluateExerciseRecordStats(state.exercises[ex.id])) {
+              hasData = true;
+            }
+          });
+          if (hasData) {
+            rawEntries.push({
+              cycleNumber: state.activeCycle,
+              workoutNumber: workoutNum,
+              completedAt: 'Current Week',
+              completedIso: new Date().toISOString(),
+              exercises: state.exercises,
+              isLiveDraft: true
+            });
+          }
+        }
+
+        return rawEntries.map((entry, idx) => {
+          const dateObj = parseSessionDate(entry.completedIso, entry.completedAt, idx, rawEntries.length);
+          const weekStart = getWeekStartDate(dateObj);
+          return {
+            ...entry,
+            dateObj,
+            weekStart,
+            weekKey: weekStart.getTime()
+          };
+        });
+      }
+
+      /**
+       * Build weekly timeline axis & per-exercise weekly data points
+       */
+      function buildWeeklyGraphData(selectedKeys, weeksCount, metric) {
+        const nowWeekStart = getWeekStartDate(new Date());
+        const oneWeekMs = 7 * 24 * 60 * 60 * 1000;
+
+        // Collect sessions per selected exercise
+        const perSeriesRaw = selectedKeys.map((storageKey) => {
+          const meta = getExerciseMetaByStorageKey(storageKey);
+          const sessions = collectAllLoggedSessionsForWorkout(meta.workoutNumber);
+          const weekMap = new Map();
+
+          sessions.forEach((sess) => {
+            const rec = sess.exercises ? sess.exercises[storageKey] : null;
+            const stats = evaluateExerciseRecordStats(rec);
+            if (!stats) return;
+
+            const val = metric === 'volume' ? stats.totalVolume : stats.topWeight;
+            const existing = weekMap.get(sess.weekKey);
+            // If multiple sessions land in the same calendar week, keep the higher value
+            if (!existing || val >= existing.value) {
+              weekMap.set(sess.weekKey, {
+                weekKey: sess.weekKey,
+                weekStart: sess.weekStart,
+                value: val,
+                topWeight: stats.topWeight,
+                totalVolume: stats.totalVolume,
+                bestSetText: stats.bestSetText,
+                setsCount: stats.setsCount,
+                cycleNumber: sess.cycleNumber,
+                completedAt: sess.completedAt
+              });
+            }
+          });
+
+          return {
+            storageKey,
+            meta,
+            weekMap
+          };
+        });
+
+        // Build continuous weekly buckets
+        let startWeekMs;
+        if (weeksCount > 0) {
+          startWeekMs = nowWeekStart.getTime() - (weeksCount - 1) * oneWeekMs;
+        } else {
+          // "All" mode: find earliest logged week across selected exercises (min 4 weeks)
+          let earliest = nowWeekStart.getTime() - 3 * oneWeekMs;
+          perSeriesRaw.forEach((s) => {
+            s.weekMap.forEach((_, wk) => {
+              if (wk < earliest) earliest = wk;
+            });
+          });
+          startWeekMs = earliest;
+        }
+
+        const weekBuckets = [];
+        for (let t = startWeekMs; t <= nowWeekStart.getTime() + 1000; t += oneWeekMs) {
+          const d = new Date(t);
+          weekBuckets.push({
+            weekKey: d.getTime(),
+            weekStart: d,
+            label: formatShortWeekLabel(d)
+          });
+        }
+
+        // Map each series onto the weekly buckets
+        const series = perSeriesRaw.map((s, idx) => {
+          const color = SERIES_PALETTE[idx % SERIES_PALETTE.length];
+          const points = weekBuckets.map((wb, wIdx) => {
+            // Match exact Monday timestamp (with +/- 12h DST tolerance)
+            let matched = null;
+            s.weekMap.forEach((pt, wk) => {
+              if (Math.abs(wk - wb.weekKey) < 12 * 3600 * 1000) {
+                matched = pt;
+              }
+            });
+            return {
+              weekIndex: wIdx,
+              weekLabel: wb.label,
+              data: matched
+            };
+          });
+          return {
+            storageKey: s.storageKey,
+            meta: s.meta,
+            color,
+            points
+          };
+        });
+
+        return {
+          weekBuckets,
+          series
+        };
+      }
+
+      function openProgressGraph(storageKey) {
+        const meta = getExerciseMetaByStorageKey(storageKey);
+        graphState.isOpen = true;
+        graphState.primaryKey = storageKey;
+        graphState.selectedKeys = [storageKey];
+        graphState.filterOpen = false;
+        graphState.expandedFilterWorkouts = { [meta.workoutNumber]: true };
+        graphState.selectedPointInfo = null;
+
+        const modal = document.getElementById('progressGraphModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        renderProgressGraph();
+      }
+
+      function closeProgressGraph() {
+        graphState.isOpen = false;
+        const modal = document.getElementById('progressGraphModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function renderProgressGraph() {
+        if (!graphState.isOpen) return;
+
+        const primaryMeta = getExerciseMetaByStorageKey(graphState.primaryKey);
+        document.getElementById('graphModalTitle').textContent =
+          graphState.selectedKeys.length === 1
+            ? primaryMeta.name
+            : `Comparing ${graphState.selectedKeys.length} Exercises`;
+        document.getElementById('graphModalSub').textContent =
+          `Workout ${primaryMeta.workoutNumber} • Weekly Progress (${graphState.metric === 'volume' ? 'Total Volume' : 'Top Working Weight'})`;
+
+        // Update Weeks buttons styling
+        document.querySelectorAll('.graph-weeks-btn').forEach((btn) => {
+          const w = Number(btn.getAttribute('data-graph-weeks'));
+          if (w === graphState.weeksCount) {
+            btn.className = 'graph-weeks-btn min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-extrabold bg-purple-600 text-white shadow transition';
+          } else {
+            btn.className = 'graph-weeks-btn min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition';
+          }
+        });
+
+        // Update Metric buttons styling
+        document.querySelectorAll('.graph-metric-btn').forEach((btn) => {
+          const m = btn.getAttribute('data-graph-metric');
+          if (m === graphState.metric) {
+            btn.className = 'graph-metric-btn min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-extrabold bg-pf-gold text-slate-950 shadow transition';
+          } else {
+            btn.className = 'graph-metric-btn min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition';
+          }
+        });
+
+        // Filter button label & drawer visibility
+        document.getElementById('graphFilterBtnLabel').textContent =
+          `Filter / Add Exercises (${graphState.selectedKeys.length})`;
+        const filterDrawer = document.getElementById('graphFilterDrawer');
+        const filterChev = document.getElementById('graphFilterChevron');
+        if (graphState.filterOpen) {
+          filterDrawer.classList.remove('hidden');
+          filterChev.classList.add('rotate-180');
+        } else {
+          filterDrawer.classList.add('hidden');
+          filterChev.classList.remove('rotate-180');
+        }
+
+        const resetSelBtn = document.getElementById('resetGraphSelectionBtn');
+        if (graphState.selectedKeys.length > 1 || graphState.selectedKeys[0] !== graphState.primaryKey) {
+          resetSelBtn.classList.remove('hidden');
+        } else {
+          resetSelBtn.classList.add('hidden');
+        }
+
+        // Render Workout-Grouped Accordion Dropdown Menus inside Filter Drawer
+        const groupsContainer = document.getElementById('graphFilterGroups');
+        groupsContainer.innerHTML = WORKOUTS.map((w) => {
+          const isExpanded = Boolean(graphState.expandedFilterWorkouts[w.number]);
+          const workoutItems = [];
+          w.exercises.forEach((ex) => {
+            if (ex.isDualOption) {
+              workoutItems.push({ storageKey: ex.options.A.storageKey, name: ex.options.A.name });
+              workoutItems.push({ storageKey: ex.options.B.storageKey, name: ex.options.B.name });
+            } else {
+              workoutItems.push({ storageKey: ex.id, name: ex.name });
+            }
+          });
+
+          const selectedInThisWorkout = workoutItems.filter((it) =>
+            graphState.selectedKeys.includes(it.storageKey)
+          ).length;
+
+          return `
+            <div class="rounded-xl bg-[#090c14] border border-pf-border overflow-hidden">
+              <button
+                type="button"
+                data-toggle-filter-workout="${w.number}"
+                class="w-full min-h-[40px] px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-pf-cardAlt/60 transition"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="px-2 py-0.5 rounded bg-purple-600/30 border border-purple-400/40 text-purple-200 font-extrabold text-[11px] shrink-0">
+                    W${w.number}
+                  </span>
+                  <span class="text-xs font-bold text-slate-200 truncate">
+                    ${escapeHtml(w.shortTag)} — ${escapeHtml(w.title)}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${
+                    selectedInThisWorkout > 0
+                      ? `<span class="px-1.5 py-0.5 rounded-full bg-pf-gold text-slate-950 font-extrabold text-[10px]">
+                          ${selectedInThisWorkout}
+                        </span>`
+                      : ''
+                  }
+                  <svg class="w-4 h-4 text-slate-400 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
+              </button>
+
+              <div class="${isExpanded ? 'px-2.5 pb-2.5 pt-1 border-t border-pf-border/60 space-y-1' : 'hidden'}">
+                ${workoutItems
+                  .map((item) => {
+                    const selIdx = graphState.selectedKeys.indexOf(item.storageKey);
+                    const isChecked = selIdx !== -1;
+                    const dotColor = isChecked ? SERIES_PALETTE[selIdx % SERIES_PALETTE.length] : '#475569';
+                    return `
+                      <button
+                        type="button"
+                        data-toggle-graph-series="${item.storageKey}"
+                        class="w-full min-h-[38px] px-2.5 py-1.5 rounded-lg border text-left flex items-center justify-between gap-2 transition ${
+                          isChecked
+                            ? 'bg-pf-cardAlt border-purple-400/50 text-white'
+                            : 'bg-transparent border-transparent hover:bg-pf-card text-slate-300'
+                        }"
+                      >
+                        <div class="flex items-center gap-2 min-w-0">
+                          <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${dotColor};"></span>
+                          <span class="text-xs font-semibold truncate">${escapeHtml(item.name)}</span>
+                        </div>
+                        <span class="text-xs font-extrabold ${isChecked ? 'text-emerald-400' : 'text-slate-500'} shrink-0">
+                          ${isChecked ? '✓ Shown' : '+ Add'}
+                        </span>
+                      </button>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Build Chart Data
+        const chartData = buildWeeklyGraphData(
+          graphState.selectedKeys,
+          graphState.weeksCount,
+          graphState.metric
+        );
+
+        // Render Legend Chips
+        const legendEl = document.getElementById('graphActiveLegend');
+        legendEl.innerHTML = chartData.series
+          .map((s) => {
+            const canRemove = chartData.series.length > 1;
+            return `
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-pf-card border border-pf-border text-[11px] font-bold text-slate-100">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${s.color};"></span>
+                <span>W${s.meta.workoutNumber}: ${escapeHtml(s.meta.name)}</span>
+                ${
+                  canRemove
+                    ? `<button
+                        type="button"
+                        data-toggle-graph-series="${s.storageKey}"
+                        aria-label="Remove ${escapeHtml(s.meta.name)} from graph"
+                        class="ml-0.5 text-slate-400 hover:text-rose-300 font-extrabold"
+                      >×</button>`
+                    : ''
+                }
+              </span>
+            `;
+          })
+          .join('');
+
+        // Compute Y-Axis min/max across all visible points
+        const allValues = [];
+        chartData.series.forEach((s) => {
+          s.points.forEach((pt) => {
+            if (pt.data && typeof pt.data.value === 'number' && !isNaN(pt.data.value)) {
+              allValues.push(pt.data.value);
+            }
+          });
+        });
+
+        const svgWrap = document.getElementById('graphSvgWrap');
+        const readoutEl = document.getElementById('graphPointReadout');
+
+        if (allValues.length === 0) {
+          svgWrap.innerHTML = `
+            <div class="py-12 px-4 text-center space-y-2">
+              <p class="text-sm font-bold text-slate-300">No weights logged yet in this timeframe</p>
+              <p class="text-xs text-slate-400">
+                Enter your lbs and reps on the exercise card (or expand to "All" weeks) to see your weekly trend line.
+              </p>
+            </div>
+          `;
+          readoutEl.innerHTML = `<span class="text-slate-400">Waiting for logged sets to plot weekly intervals.</span>`;
+          document.getElementById('graphBreakdownList').innerHTML =
+            `<p class="text-slate-400">No weekly sessions recorded yet for the selected exercise(s).</p>`;
+          return;
+        }
+
+        let minVal = Math.min(...allValues);
+        let maxVal = Math.max(...allValues);
+        if (minVal === maxVal) {
+          minVal = Math.max(0, minVal - 10);
+          maxVal = maxVal + 10;
+        } else {
+          const pad = (maxVal - minVal) * 0.15;
+          minVal = Math.max(0, minVal - pad);
+          maxVal = maxVal + pad;
+        }
+
+        // Responsive SVG Coordinate System
+        const svgW = 540;
+        const svgH = 250;
+        const padLeft = 48;
+        const padRight = 18;
+        const padTop = 18;
+        const padBottom = 38;
+        const plotW = svgW - padLeft - padRight;
+        const plotH = svgH - padTop - padBottom;
+        const numWeeks = chartData.weekBuckets.length;
+
+        const getX = (wIdx) => {
+          if (numWeeks <= 1) return padLeft + plotW / 2;
+          return padLeft + (wIdx / (numWeeks - 1)) * plotW;
+        };
+
+        const getY = (val) => {
+          const ratio = (val - minVal) / (maxVal - minVal || 1);
+          return padTop + plotH - ratio * plotH;
+        };
+
+        // Horizontal Y-gridlines (4 ticks)
+        const gridLines = [];
+        for (let g = 0; g <= 3; g++) {
+          const ratio = g / 3;
+          const val = minVal + ratio * (maxVal - minVal);
+          const y = padTop + plotH - ratio * plotH;
+          const labelVal = val >= 1000 ? `${(val / 1000).toFixed(1)}k` : Math.round(val);
+          gridLines.push(`
+            <line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${svgW - padRight}" y2="${y.toFixed(1)}" stroke="#28324c" stroke-dasharray="3 3" stroke-width="1" />
+            <text x="${padLeft - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="11" font-weight="600">${labelVal}</text>
+          `);
+        }
+
+        // X-axis Weekly Interval Labels (thin out if > 8 weeks so labels never collide)
+        const step = numWeeks <= 7 ? 1 : Math.ceil(numWeeks / 6);
+        const xLabels = chartData.weekBuckets
+          .map((wb, idx) => {
+            if (idx % step !== 0 && idx !== numWeeks - 1) return '';
+            const x = getX(idx);
+            return `
+              <text x="${x.toFixed(1)}" y="${svgH - 12}" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="600">
+                ${escapeHtml(wb.label)}
+              </text>
+            `;
+          })
+          .join('');
+
+        // Series Paths & Interactive Dots
+        const seriesSvg = chartData.series
+          .map((s) => {
+            const validCoords = [];
+            s.points.forEach((pt) => {
+              if (pt.data) {
+                validCoords.push({
+                  x: getX(pt.weekIndex),
+                  y: getY(pt.data.value),
+                  pt
+                });
+              }
+            });
+
+            if (validCoords.length === 0) return '';
+
+            const pathD = validCoords
+              .map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+              .join(' ');
+
+            const dotsSvg = validCoords
+              .map((c) => {
+                const payload = encodeURIComponent(
+                  JSON.stringify({
+                    name: s.meta.shortName,
+                    color: s.color,
+                    weekLabel: c.pt.weekLabel,
+                    topWeight: c.pt.data.topWeight,
+                    totalVolume: c.pt.data.totalVolume,
+                    bestSetText: c.pt.data.bestSetText,
+                    setsCount: c.pt.data.setsCount,
+                    completedAt: c.pt.data.completedAt
+                  })
+                );
+                return `
+                  <g class="cursor-pointer" data-graph-point="${payload}">
+                    <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="13" fill="transparent" />
+                    <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="5" fill="${s.color}" stroke="#090c14" stroke-width="2" />
+                  </g>
+                `;
+              })
+              .join('');
+
+            return `
+              <path d="${pathD}" fill="none" stroke="${s.color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              ${dotsSvg}
+            `;
+          })
+          .join('');
+
+        svgWrap.innerHTML = `
+          <svg viewBox="0 0 ${svgW} ${svgH}" class="w-full h-auto select-none" role="img" aria-label="Weekly progress line graph">
+            ${gridLines.join('')}
+            ${xLabels}
+            ${seriesSvg}
+          </svg>
+        `;
+
+        // Default or selected point readout
+        if (graphState.selectedPointInfo) {
+          const p = graphState.selectedPointInfo;
+          readoutEl.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${escapeHtml(p.color)};"></span>
+              <span class="font-bold text-white truncate">${escapeHtml(p.name)}</span>
+            </div>
+            <span class="text-pf-gold font-extrabold shrink-0">
+              Wk of ${escapeHtml(p.weekLabel)}: ${escapeHtml(p.bestSetText)} (${p.setsCount} sets)
+            </span>
+          `;
+        } else {
+          readoutEl.innerHTML = `
+            <span class="text-slate-300">Tap any dot on the chart to inspect that week's sets &amp; reps.</span>
+          `;
+        }
+
+        // Render Weekly Breakdown Rows below chart
+        const breakdownEl = document.getElementById('graphBreakdownList');
+        const rows = [];
+        chartData.series.forEach((s) => {
+          const populatedWeeks = s.points.filter((pt) => pt.data).reverse();
+          populatedWeeks.forEach((pt) => {
+            rows.push(`
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#090c14] border border-pf-border/70">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${s.color};"></span>
+                  <div class="min-w-0">
+                    <p class="font-bold text-white truncate">${escapeHtml(s.meta.shortName)}</p>
+                    <p class="text-[11px] text-slate-400">Week of ${escapeHtml(pt.weekLabel)} • ${escapeHtml(pt.data.completedAt)}</p>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="font-extrabold text-pf-gold">${escapeHtml(pt.data.bestSetText)}</p>
+                  <p class="text-[11px] text-slate-400">${pt.data.setsCount} sets • Vol ${pt.data.totalVolume} lbs</p>
+                </div>
+              </div>
+            `);
+          });
+        });
+
+        breakdownEl.innerHTML =
+          rows.length > 0
+            ? rows.join('')
+            : `<p class="text-slate-400">No weekly logs found in this range.</p>`;
       }
 
       /**
@@ -2134,12 +2971,22 @@
                     : ''
                 }
 
-                <!-- PT Form Cue + Form Check Links -->
+                <!-- PT Form Cue + Form Check Links + Progress Graph Button -->
                 <div class="p-3 rounded-xl bg-[#090c14]/85 border border-pf-border/80 space-y-2">
                   <p class="text-xs text-slate-200 leading-relaxed">
                     <strong class="text-purple-300 font-bold">Cue:</strong> ${escapeHtml(resolved.cue)}
                   </p>
                   <div class="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      data-open-graph="${storageKey}"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 active:scale-95 border border-cyan-400/40 text-[11px] font-extrabold text-cyan-200 transition"
+                    >
+                      <svg class="w-3.5 h-3.5 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M17 7h4v4" />
+                      </svg>
+                      <span>Progress</span>
+                    </button>
                     <a
                       href="${rehabHeroUrl}"
                       target="_blank"
@@ -2426,7 +3273,9 @@
         state.undoStack.push(undoSnapshot);
         if (state.undoStack.length > 8) state.undoStack.shift();
 
-        const timestampStr = new Date().toLocaleString(undefined, {
+        const nowDate = new Date();
+        const isoStr = nowDate.toISOString();
+        const timestampStr = nowDate.toLocaleString(undefined, {
           month: 'short',
           day: 'numeric',
           hour: 'numeric',
@@ -2437,7 +3286,8 @@
         const wProg = state.currentCycleWorkouts[completedW];
         wProg.completed = true;
         wProg.completedAt = timestampStr;
-        wProg.completedSnapshot = createWorkoutSnapshot(completedW, timestampStr);
+        wProg.completedIso = isoStr;
+        wProg.completedSnapshot = createWorkoutSnapshot(completedW, timestampStr, isoStr);
 
         stopRestTimer();
         showHeader();
@@ -2447,12 +3297,15 @@
           const archivedWorkouts = {};
           for (let w = 1; w <= 6; w++) {
             const wp = state.currentCycleWorkouts[w];
-            archivedWorkouts[w] = wp.completedSnapshot || createWorkoutSnapshot(w, wp.completedAt || timestampStr);
+            archivedWorkouts[w] =
+              wp.completedSnapshot ||
+              createWorkoutSnapshot(w, wp.completedAt || timestampStr, wp.completedIso || isoStr);
           }
 
           state.cycleHistory.push({
             cycleNumber: completedCycle,
             completedAt: timestampStr,
+            completedIso: isoStr,
             workouts: archivedWorkouts,
             exercisesSnapshot: JSON.parse(JSON.stringify(state.exercises))
           });
@@ -2512,6 +3365,64 @@
       function bindEvents() {
         // Delegated Click Handler
         document.addEventListener('click', (e) => {
+          // Open Weekly Progress Graph for a specific exercise
+          const openGraphBtn = e.target.closest('[data-open-graph]');
+          if (openGraphBtn) {
+            e.stopPropagation();
+            const sk = openGraphBtn.getAttribute('data-open-graph');
+            if (sk) openProgressGraph(sk);
+            return;
+          }
+
+          // Graph Modal Controls
+          const weeksBtn = e.target.closest('[data-graph-weeks]');
+          if (weeksBtn) {
+            graphState.weeksCount = Number(weeksBtn.getAttribute('data-graph-weeks')) || 0;
+            graphState.selectedPointInfo = null;
+            renderProgressGraph();
+            return;
+          }
+
+          const metricBtn = e.target.closest('[data-graph-metric]');
+          if (metricBtn) {
+            graphState.metric = metricBtn.getAttribute('data-graph-metric') || 'weight';
+            graphState.selectedPointInfo = null;
+            renderProgressGraph();
+            return;
+          }
+
+          const filterWorkoutToggle = e.target.closest('[data-toggle-filter-workout]');
+          if (filterWorkoutToggle) {
+            const wNum = Number(filterWorkoutToggle.getAttribute('data-toggle-filter-workout'));
+            graphState.expandedFilterWorkouts[wNum] = !graphState.expandedFilterWorkouts[wNum];
+            renderProgressGraph();
+            return;
+          }
+
+          const toggleSeriesBtn = e.target.closest('[data-toggle-graph-series]');
+          if (toggleSeriesBtn) {
+            const sk = toggleSeriesBtn.getAttribute('data-toggle-graph-series');
+            const idx = graphState.selectedKeys.indexOf(sk);
+            if (idx === -1) {
+              graphState.selectedKeys.push(sk);
+            } else if (graphState.selectedKeys.length > 1) {
+              graphState.selectedKeys.splice(idx, 1);
+            }
+            graphState.selectedPointInfo = null;
+            renderProgressGraph();
+            return;
+          }
+
+          const graphPointEl = e.target.closest('[data-graph-point]');
+          if (graphPointEl) {
+            try {
+              const raw = decodeURIComponent(graphPointEl.getAttribute('data-graph-point'));
+              graphState.selectedPointInfo = JSON.parse(raw);
+              renderProgressGraph();
+            } catch (err) {}
+            return;
+          }
+
           // Jump to referenced repeat exercise on its workout & expand it
           const jumpRepeatBtn = e.target.closest('[data-jump-repeat-ex]');
           if (jumpRepeatBtn) {
@@ -2668,8 +3579,26 @@
           }
         });
 
-        // Keyboard support for exercise headers (Enter / Space)
+        // Graph Modal Direct Controls
+        document.getElementById('closeGraphModalBtn').addEventListener('click', closeProgressGraph);
+        document.getElementById('toggleGraphFilterBtn').addEventListener('click', () => {
+          graphState.filterOpen = !graphState.filterOpen;
+          renderProgressGraph();
+        });
+        document.getElementById('resetGraphSelectionBtn').addEventListener('click', () => {
+          if (graphState.primaryKey) {
+            graphState.selectedKeys = [graphState.primaryKey];
+            graphState.selectedPointInfo = null;
+            renderProgressGraph();
+          }
+        });
+
+        // Keyboard support for exercise headers (Enter / Space) & Escape to close Graph
         document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && graphState.isOpen) {
+            closeProgressGraph();
+            return;
+          }
           if (e.key === 'Enter' || e.key === ' ') {
             const headerEl = e.target.closest('[data-toggle-ex-collapse]');
             if (headerEl && !e.target.closest('[data-jump-repeat-ex]')) {
