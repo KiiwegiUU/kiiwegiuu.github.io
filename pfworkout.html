@@ -96,7 +96,7 @@
               <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
                 PF 6-Workout Linear Cycle
               </h1>
-              <span class="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/30 text-[10px] font-bold text-purple-300 shrink-0">v2.5</span>
+              <span class="px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/30 text-[10px] font-bold text-purple-300 shrink-0">v2.6</span>
             </div>
             <p id="headerStatusSub" class="text-[11px] text-slate-400 truncate">
               Active: Cycle 1 • Workout 1
@@ -161,51 +161,6 @@
 
   <!-- Main Workout Content -->
   <main class="max-w-xl mx-auto px-3.5 pt-4 pb-40 space-y-4">
-
-    <!-- Collapsible Shoulder & Knee Guardrails Banner -->
-    <section aria-label="Shoulder and Knee Guardrails">
-      <button
-        id="guardrailsToggleBtn"
-        type="button"
-        class="w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-purple-950/70 via-pf-card to-amber-950/30 border border-purple-500/35 flex items-center justify-between text-left transition active:scale-[0.99]"
-      >
-        <div class="flex items-center gap-2.5">
-          <span class="w-6 h-6 rounded-lg bg-pf-gold/20 border border-pf-gold/40 flex items-center justify-center text-pf-gold text-xs font-extrabold shrink-0">
-            PT
-          </span>
-          <div>
-            <span class="text-xs font-extrabold uppercase tracking-wider text-pf-gold block">
-              Shoulder &amp; Knee Guardrails
-            </span>
-            <span class="text-[11px] text-slate-300">
-              Tap for pin stops, neutral grips &amp; closed-chain rules
-            </span>
-          </div>
-        </div>
-        <svg id="guardrailsChevron" class="w-5 h-5 text-slate-400 transition-transform duration-200 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
-
-      <div id="guardrailsPanel" class="hidden mt-2 p-4 rounded-2xl bg-pf-card border border-pf-border space-y-3 text-xs leading-relaxed text-slate-200 shadow-lg">
-        <div class="flex items-start gap-2.5">
-          <span class="px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 font-bold uppercase tracking-wider text-[10px] shrink-0 mt-0.5">
-            Bicep Tendon
-          </span>
-          <p>
-            <strong class="text-white">Pin Chest &amp; Fly forward</strong> so elbows NEVER pass behind your ribs. Use <strong class="text-white">Neutral (thumbs-up / palms-in)</strong> grips, and stop all front/scaption raises strictly at <strong class="text-white">90° shoulder height</strong>.
-          </p>
-        </div>
-        <div class="border-t border-pf-border/70 pt-2.5 flex items-start gap-2.5">
-          <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold uppercase tracking-wider text-[10px] shrink-0 mt-0.5">
-            Knee / Quad
-          </span>
-          <p>
-            <strong class="text-white">Closed-chain knee angles only</strong> (no open-chain leg extension shear). Keep Leg Press feet mid-to-high with safety stop at <strong class="text-white">60°–75° knee bend</strong>.
-          </p>
-        </div>
-      </div>
-    </section>
 
     <!-- Viewed Workout Hero Card -->
     <section id="workoutHeroCard" class="p-4 rounded-2xl bg-gradient-to-br from-pf-cardAlt to-pf-card border border-pf-border shadow-lg space-y-3">
@@ -1120,7 +1075,6 @@
           activeWorkout: 1, // 1..6
           quadOption: 'A', // 'A' or 'B' for Workout 1 Exercise 6
           prefs: {
-            guardrailsOpen: false,
             autoTimer: true,
             autoCollapseDone: true,
             settingsOpen: false
@@ -1237,6 +1191,16 @@
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#039;');
+      }
+
+      function autoResizeTextarea(el) {
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = `${Math.max(42, el.scrollHeight)}px`;
+      }
+
+      function autoResizeAllVisibleNotes() {
+        document.querySelectorAll('textarea[data-ex-field="notes"]').forEach(autoResizeTextarea);
       }
 
       /**
@@ -2548,19 +2512,9 @@
       }
 
       /**
-       * Render Guardrails & Settings Drawer Toggle States
+       * Render Settings Drawer Toggle States
        */
       function renderPanelsState() {
-        const gPanel = document.getElementById('guardrailsPanel');
-        const gChev = document.getElementById('guardrailsChevron');
-        if (state.prefs.guardrailsOpen) {
-          gPanel.classList.remove('hidden');
-          gChev.classList.add('rotate-180');
-        } else {
-          gPanel.classList.add('hidden');
-          gChev.classList.remove('rotate-180');
-        }
-
         const sDrawer = document.getElementById('settingsDrawer');
         const sChev = document.getElementById('settingsChevron');
         if (state.prefs.settingsOpen) {
@@ -3108,25 +3062,39 @@
                   }).join('')}
                 </div>
 
-                <!-- Exercise Notes -->
-                <div>
-                  <input
-                    type="text"
+                <!-- Exercise Notes (Left Clear × Button + Auto-Wrapping Textarea) -->
+                <div class="flex items-start gap-2">
+                  ${
+                    !isReadOnly
+                      ? `<button
+                          type="button"
+                          data-clear-notes="${storageKey}"
+                          data-sets-count="${resolved.setsCount}"
+                          aria-label="Clear notes"
+                          title="Clear full note"
+                          class="w-10 min-h-[42px] rounded-xl bg-pf-cardAlt hover:bg-rose-600/25 border border-pf-border hover:border-rose-400/50 text-slate-300 hover:text-rose-200 font-extrabold text-base flex items-center justify-center shrink-0 active:scale-95 transition"
+                        >×</button>`
+                      : ''
+                  }
+                  <textarea
+                    rows="1"
                     aria-label="Exercise Notes"
                     ${isReadOnly ? 'readonly' : ''}
                     data-ex-key="${storageKey}"
                     data-ex-field="notes"
-                    value="${escapeHtml(rec.notes || '')}"
                     placeholder="Notes (e.g. smooth knee angle, add +5 lbs next cycle)"
-                    class="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-[#090c14]/70 border border-pf-border/80 focus:border-purple-500 focus:outline-none text-slate-200 placeholder-slate-600 ${
+                    class="flex-1 min-w-0 min-h-[42px] px-3 py-2 rounded-xl bg-[#090c14]/70 border border-pf-border/80 focus:border-purple-500 focus:outline-none text-slate-200 placeholder-slate-600 leading-snug whitespace-pre-wrap break-words resize-none overflow-hidden ${
                       isReadOnly ? 'opacity-75' : ''
                     }"
-                  />
+                  >${escapeHtml(rec.notes || '')}</textarea>
                 </div>
               </div>
             </article>
           `;
         }).join('');
+
+        // Size all visible note textareas to fit wrapped carry-over text
+        requestAnimationFrame(autoResizeAllVisibleNotes);
 
         // Render Dynamic Footer Action Card (ONLY show "Complete Workout & Advance Queue" on the Active Workout!)
         const footerEl = document.getElementById('workoutFooterAction');
@@ -3358,6 +3326,26 @@
       function bindEvents() {
         // Delegated Click Handler
         document.addEventListener('click', (e) => {
+          // Clear full contents of an exercise's notes box
+          const clearNotesBtn = e.target.closest('[data-clear-notes]');
+          if (clearNotesBtn && viewState.mode === 'active') {
+            const storageKey = clearNotesBtn.getAttribute('data-clear-notes');
+            const setsCount = Number(clearNotesBtn.getAttribute('data-sets-count')) || 3;
+            const rec = getPersistentExerciseRecord(storageKey, setsCount);
+            rec.notes = '';
+            saveState();
+
+            const textarea = document.querySelector(
+              `textarea[data-ex-key="${storageKey}"][data-ex-field="notes"]`
+            );
+            if (textarea) {
+              textarea.value = '';
+              autoResizeTextarea(textarea);
+              textarea.focus();
+            }
+            return;
+          }
+
           // Open Weekly Progress Graph for a specific exercise
           const openGraphBtn = e.target.closest('[data-open-graph]');
           if (openGraphBtn) {
@@ -3636,6 +3624,9 @@
           const directField = target.getAttribute('data-ex-field');
           if (directField === 'seatPin' || directField === 'notes') {
             rec[directField] = target.value;
+            if (directField === 'notes') {
+              autoResizeTextarea(target);
+            }
             saveState();
             return;
           }
@@ -3649,13 +3640,6 @@
               saveState();
             }
           }
-        });
-
-        // Guardrails Banner Toggle
-        document.getElementById('guardrailsToggleBtn').addEventListener('click', () => {
-          state.prefs.guardrailsOpen = !state.prefs.guardrailsOpen;
-          saveState();
-          renderPanelsState();
         });
 
         // Settings Drawer Toggle
